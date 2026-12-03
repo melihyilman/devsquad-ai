@@ -1,0 +1,41 @@
+{
+  "venvPath": "backend",
+  "venv": ".venv",
+  "pythonVersion": "3.11",
+  "typeCheckingMode": "basic",
+  "extraPaths": [
+    "backend",
+    "examples/demo-ecommerce/backend"
+  ],
+  "executionEnvironments": [
+    {
+      "root": "examples/demo-ecommerce/backend",
+      "extraPaths": [
+        "examples/demo-ecommerce/backend"
+      ]
+    },
+    {
+      "root": "examples/demo-ecommerce/tests",
+      "extraPaths": [
+        "examples/demo-ecommerce/backend"
+      ]
+    },
+    {
+      "root": "backend",
+      "extraPaths": [
+        "backend"
+      ]
+    },
+    {
+      "root": "evals",
+      "extraPaths": [
+        "backend"
+      ]
+    }
+  ],
+  "exclude": [
+    "**/node_modules",
+    "**/.venv",
+    "**/.devsquad_data"
+  ]
+}

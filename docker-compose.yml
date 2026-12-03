@@ -1,0 +1,146 @@
+services:
+  postgres:
+    image: postgres:16-alpine
+    container_name: devsquad-postgres
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: ${POSTGRES_USER:-devsquad}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-devsquad}
+      POSTGRES_DB: ${POSTGRES_DB:-devsquad}
+    ports:
+      - "${POSTGRES_PORT:-5432}:5432"
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER:-devsquad} -d ${POSTGRES_DB:-devsquad}"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+
+  qdrant:
+    image: qdrant/qdrant:v1.13.4
+    container_name: devsquad-qdrant
+    restart: unless-stopped
+    ports:
+      - "${QDRANT_PORT:-6333}:6333"
+      - "${QDRANT_GRPC_PORT:-6334}:6334"
+    volumes:
+      - qdrant_data:/qdrant/storage
+    healthcheck:
+      test: ["CMD-SHELL", "bash -c ':> /dev/tcp/127.0.0.1/6333' || exit 1"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+
+  redis:
+    image: redis:7.4-alpine
+    container_name: devsquad-redis
+    restart: unless-stopped
+    command: ["redis-server", "--appendonly", "yes"]
+    ports:
+      - "${REDIS_PORT:-6379}:6379"
+    volumes:
+      - redis_data:/data
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+
+  backend:
+    build:
+      context: ./backend
+      dockerfile: Dockerfile
+    container_name: devsquad-backend
+    restart: unless-stopped
+    env_file:
+      - .env.example
+    environment:
+      DATABASE_URL: postgresql+asyncpg://devsquad:devsquad@postgres:5432/devsquad
+      CHECKPOINT_DATABASE_URL: postgresql://devsquad:devsquad@postgres:5432/devsquad
+      QDRANT_URL: http://qdrant:6333
+      REDIS_URL: redis://redis:6379/0
+      WORKSPACE_ROOT: /data/workspaces
+      ARTIFACT_ROOT: /data/artifacts
+      ALLOWED_LOCAL_ROOTS: /examples,/data
+      SANDBOX_MODE: ${SANDBOX_MODE:-local_restricted}
+    ports:
+      - "${APP_PORT:-8000}:8000"
+    volumes:
+      - devsquad_shared:/data
+      - ./examples:/examples:ro
+    depends_on:
+      postgres:
+        condition: service_healthy
+      qdrant:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8000/api/health')"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+
+  worker:
+    build:
+      context: ./backend
+      dockerfile: Dockerfile
+    container_name: devsquad-worker
+    restart: unless-stopped
+    command: ["uv", "run", "arq", "app.workers.runner.WorkerSettings"]
+    env_file:
+      - .env.example
+    environment:
+      DATABASE_URL: postgresql+asyncpg://devsquad:devsquad@postgres:5432/devsquad
+      CHECKPOINT_DATABASE_URL: postgresql://devsquad:devsquad@postgres:5432/devsquad
+      QDRANT_URL: http://qdrant:6333
+      REDIS_URL: redis://redis:6379/0
+      WORKSPACE_ROOT: /data/workspaces
+      ARTIFACT_ROOT: /data/artifacts
+      ALLOWED_LOCAL_ROOTS: /examples,/data
+      SANDBOX_MODE: ${SANDBOX_MODE:-local_restricted}
+    volumes:
+      - devsquad_shared:/data
+      - ./examples:/examples:ro
+    depends_on:
+      postgres:
+        condition: service_healthy
+      qdrant:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+      backend:
+        condition: service_healthy
+
+  frontend:
+    build:
+      context: ./frontend
+      dockerfile: Dockerfile
+    container_name: devsquad-frontend
+    restart: unless-stopped
+    ports:
+      - "${FRONTEND_PORT:-5173}:80"
+    depends_on:
+      backend:
+        condition: service_healthy
+
+  sandbox-python:
+    build:
+      context: ./sandbox
+      dockerfile: python.Dockerfile
+    image: devsquad-sandbox-python:latest
+    profiles: ["sandbox-images"]
+
+  sandbox-node:
+    build:
+      context: ./sandbox
+      dockerfile: node.Dockerfile
+    image: devsquad-sandbox-node:latest
+    profiles: ["sandbox-images"]
+
+volumes:
+  postgres_data:
+  qdrant_data:
+  redis_data:
+  devsquad_shared:

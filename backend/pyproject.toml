@@ -1,0 +1,88 @@
+[build-system]
+requires = ["hatchling"]
+build-backend = "hatchling.build"
+
+[project]
+name = "devsquad-ai"
+version = "0.1.0"
+description = "Stateful, multi-agent software engineering platform with LangGraph, Code RAG, Qdrant, and HITL GitHub PRs"
+readme = "README.md"
+requires-python = ">=3.11,<3.13"
+license = { text = "MIT" }
+dependencies = [
+    "fastapi>=0.115.0",
+    "uvicorn[standard]>=0.32.0",
+    "sse-starlette>=2.1.3",
+    "pydantic>=2.10.0",
+    "pydantic-settings>=2.6.0",
+    "sqlalchemy[asyncio]>=2.0.36",
+    "asyncpg>=0.30.0",
+    "aiosqlite>=0.20.0",
+    "alembic>=1.14.0",
+    "langchain-core>=0.3.25",
+    "langchain-openai>=0.2.12",
+    "langchain-google-genai>=2.0.7",
+    "langchain-anthropic>=0.3.0",
+    "langchain-ollama>=0.2.1",
+    "langgraph>=0.2.59",
+    "langgraph-checkpoint-postgres>=2.0.9",
+    "langgraph-checkpoint-sqlite>=2.0.1",
+    "psycopg[binary,pool]>=3.2.3",
+    "qdrant-client>=1.12.1",
+    "fastembed>=0.4.2",
+    "tree-sitter>=0.23.2",
+    "tree-sitter-python>=0.23.4",
+    "tree-sitter-javascript>=0.23.1",
+    "tree-sitter-typescript>=0.23.2",
+    "pathspec>=0.12.1",
+    "unidiff>=0.7.5",
+    "httpx>=0.28.0",
+    "redis>=5.2.0",
+    "arq>=0.26.1",
+    "docker>=7.1.0",
+    "structlog>=24.4.0",
+]
+
+[project.optional-dependencies]
+mcp = [
+    "langchain-mcp-adapters>=0.1.0",
+]
+otel = [
+    "opentelemetry-api>=1.28.0",
+    "opentelemetry-sdk>=1.28.0",
+    "opentelemetry-instrumentation-fastapi>=0.49b0",
+]
+
+[dependency-groups]
+dev = [
+    "pytest>=8.3.4",
+    "pytest-asyncio>=0.24.0",
+    "pytest-cov>=6.0.0",
+    "fakeredis>=2.26.1",
+    "ruff>=0.8.3",
+    "mypy>=1.13.0",
+]
+
+[tool.hatch.build.targets.wheel]
+packages = ["app"]
+
+[tool.pytest.ini_options]
+asyncio_mode = "auto"
+asyncio_default_fixture_loop_scope = "function"
+testpaths = ["tests"]
+pythonpath = ["."]
+
+[tool.ruff]
+target-version = "py311"
+line-length = 105
+
+[tool.ruff.lint]
+select = ["E", "F", "I", "B", "UP", "S"]
+ignore = ["E501", "B008", "S101", "S104", "S105", "S108", "S110", "S603", "S607"]
+
+[tool.mypy]
+python_version = "3.11"
+warn_return_any = false
+warn_unused_configs = true
+ignore_missing_imports = true
+check_untyped_defs = true
